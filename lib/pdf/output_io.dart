@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
+import 'prepared_pdf.dart';
+
 const bool isWebOutput = false;
 
 /// Turns the page into a PDF with Android's print engine and opens the print
@@ -18,12 +20,16 @@ Future<void> openPrintable(String html, String name) async {
   );
 }
 
-/// Saves the PDF file through Android's share sheet.
-Future<void> sharePdf(String html, String name) async {
+/// Makes the PDF file from the page.
+Future<PreparedPdf> preparePdf(String html, String fileName) async {
   // ignore: deprecated_member_use
   final bytes = await Printing.convertHtml(format: PdfPageFormat.a4, html: html);
-  await Printing.sharePdf(bytes: bytes, filename: '$name.pdf');
+  return PreparedPdf(fileName, bytes);
 }
+
+/// Opens Android's share sheet with the PDF file.
+Future<void> sharePreparedPdf(PreparedPdf pdf) =>
+    Printing.sharePdf(bytes: pdf.data as Uint8List, filename: pdf.fileName);
 
 Future<bool> saveTextFile(String text, String fileName) async {
   final path = await FilePicker.platform.saveFile(

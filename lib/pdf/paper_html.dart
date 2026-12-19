@@ -66,14 +66,38 @@ table.sum td,table.sum th{border:1px solid #111;padding:3px 6px;text-align:cente
 .foot{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:9pt;color:#555;display:flex;justify-content:space-between}
 ''';
 
-String _page(String title, String body, {bool autoPrint = false}) => '''<!DOCTYPE html>
+/// Runs inside a hidden frame on the web: the browser draws the page (so Hindi
+/// and Malayalam come out right), html2pdf turns it into A4 pages, and the
+/// file goes back to the app through `parent.srishtiPdfDone`.
+const _pdfScript = '''
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"
+  onerror="parent.srishtiPdfDone(null,'The PDF tool could not load. Check the internet connection.')"></script>
+<script>
+window.addEventListener("load", function () {
+  var go = function () {
+    if (!window.html2pdf) return;
+    html2pdf().set({
+      margin: [12, 12, 14, 12],
+      image: { type: "jpeg", quality: 0.95 },
+      html2canvas: { scale: 1.7, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"], avoid: [".q", ".sec", "tr", ".inst", ".top", ".work"] }
+    }).from(document.body).outputPdf("blob")
+      .then(function (b) { parent.srishtiPdfDone(b, null); })
+      .catch(function (e) { parent.srishtiPdfDone(null, String(e)); });
+  };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(go, 300); });
+});
+</script>''';
+
+String _page(String title, String body, {bool autoPrint = false, bool forPdf = false}) => '''<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap" rel="stylesheet">
-<style>$_css</style></head><body>
+<style>$_css${forPdf ? 'body{width:186mm;background:#fff}.foot{margin-top:10px}' : ''}</style></head><body>
 $body
-${autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},600)})</script>' : ''}
+${forPdf ? _pdfScript : autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},600)})</script>' : ''}
 </body></html>''';
 
 bool _isMaths(Paper p) {
@@ -99,7 +123,7 @@ String _footer(Paper p, {required bool key}) =>
     '<div class="foot"><span>Paper ID: ${_esc(p.code)} · ${key ? 'Matches the question paper with the same ID' : 'Format: ${_esc(p.templateName)}'}</span>'
     '<span>Generated ${formatDate(p.createdAt)}</span></div>';
 
-String questionPaperHtml(Paper p, {bool autoPrint = false}) {
+String questionPaperHtml(Paper p, {bool autoPrint = false, bool forPdf = false}) {
   final maths = _isMaths(p);
   final b = StringBuffer(_header(p, key: false));
   if (p.headerFields.isNotEmpty) {
@@ -144,10 +168,10 @@ String questionPaperHtml(Paper p, {bool autoPrint = false}) {
   }
   b.write('<div class="end">— End of question paper —</div>');
   b.write(_footer(p, key: false));
-  return _page('${p.subject} ${p.code} question paper', b.toString(), autoPrint: autoPrint);
+  return _page('${p.subject} ${p.code} question paper', b.toString(), autoPrint: autoPrint, forPdf: forPdf);
 }
 
-String answerKeyHtml(Paper p, {bool autoPrint = false}) {
+String answerKeyHtml(Paper p, {bool autoPrint = false, bool forPdf = false}) {
   final maths = _isMaths(p);
   final b = StringBuffer(_header(p, key: true));
   b.write('<table class="sum"><tr><th>Section</th>');
@@ -182,5 +206,5 @@ String answerKeyHtml(Paper p, {bool autoPrint = false}) {
     }
   }
   b.write(_footer(p, key: true));
-  return _page('${p.subject} ${p.code} answer key', b.toString(), autoPrint: autoPrint);
+  return _page('${p.subject} ${p.code} answer key', b.toString(), autoPrint: autoPrint, forPdf: forPdf);
 }

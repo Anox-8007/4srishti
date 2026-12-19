@@ -4,6 +4,7 @@ import 'package:srishti_papers/subject_style.dart';
 import 'package:srishti_papers/gemini.dart';
 import 'package:srishti_papers/models.dart';
 import 'package:srishti_papers/pdf/paper_html.dart';
+import 'package:srishti_papers/pdf/prepared_pdf.dart';
 
 StyleTemplate _template() => StyleTemplate(
       id: 't1',
@@ -35,6 +36,13 @@ void main() {
     await tester.tap(find.byType(SubjectChip));
     expect(tapped, isTrue);
     semantics.dispose();
+  });
+
+  test('PDF file names are safe and the PDF page carries the PDF tool', () {
+    expect(pdfFileName('Bahrain History', 'BAH-0002', true), 'Bahrain-History-BAH-0002-answer-key.pdf');
+    final p = Paper(id: 'p', code: 'MAT-0001', subject: 'Maths');
+    expect(questionPaperHtml(p, forPdf: true), contains('html2pdf'));
+    expect(questionPaperHtml(p), isNot(contains('html2pdf')));
   });
 
   test('subjects added later still get a steady style', () {

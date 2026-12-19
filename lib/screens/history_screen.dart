@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../pdf/output.dart';
 import '../pdf/paper_html.dart';
+import '../pdf/prepared_pdf.dart';
 import '../storage.dart';
 import '../subject_style.dart';
 import '../widgets.dart';
@@ -14,6 +15,60 @@ Future<void> openPaper(Paper p, {required bool answerKey}) {
       ? answerKeyHtml(p, autoPrint: isWebOutput)
       : questionPaperHtml(p, autoPrint: isWebOutput);
   return openPrintable(html, name);
+}
+
+/// Makes the PDF file, then opens the share sheet (Print, Save to Files,
+/// WhatsApp). On the web the share needs a fresh tap, so a "PDF ready" box
+/// with a Share button comes up first.
+Future<void> sharePaper(BuildContext context, Paper p, {required bool answerKey}) async {
+  final fileName = pdfFileName(p.subject, p.code, answerKey);
+  final html = answerKey ? answerKeyHtml(p, forPdf: isWebOutput) : questionPaperHtml(p, forPdf: isWebOutput);
+  final pdf = await runWithProgress(context, 'Making the PDF…', () => preparePdf(html, fileName));
+  if (pdf == null || !context.mounted) return;
+  if (!isWebOutput) {
+    await sharePreparedPdf(pdf);
+    return;
+  }
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('PDF ready'),
+      content: Text(fileName),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+        FilledButton.icon(
+          onPressed: () {
+            sharePreparedPdf(pdf);
+            Navigator.of(ctx).pop();
+          },
+          icon: const Icon(Icons.ios_share, size: 18),
+          label: const Text('Share'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _chooseShare(BuildContext context, Paper p) async {
+  final answerKey = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.description_outlined),
+          title: const Text('Question paper PDF'),
+          onTap: () => Navigator.of(ctx).pop(false),
+        ),
+        ListTile(
+          leading: const Icon(Icons.key_outlined),
+          title: const Text('Answer key PDF'),
+          onTap: () => Navigator.of(ctx).pop(true),
+        ),
+      ]),
+    ),
+  );
+  if (answerKey != null && context.mounted) await sharePaper(context, p, answerKey: answerKey);
 }
 
 class HistoryScreen extends StatelessWidget {
@@ -83,6 +138,11 @@ class HistoryScreen extends StatelessWidget {
                     onPressed: () => _open(context, p, answerKey: true),
                     icon: const Icon(Icons.key_outlined, size: 18),
                     label: const Text('Answer key'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _chooseShare(context, p),
+                    icon: const Icon(Icons.ios_share, size: 18),
+                    label: const Text('Share PDF'),
                   ),
                 ]),
                 const SizedBox(height: 8),
