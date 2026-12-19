@@ -1,0 +1,47 @@
+# Srishti Papers
+
+An app for a parent. Upload photos or PDFs of your child's textbook chapters and sample
+question papers once. Then generate, whenever you like, a printable **question paper**
+and its matching **answer key**, with workings and marking notes. Every paper follows
+the format of one of your sample papers exactly.
+
+- **Android:** download `srishti-papers.apk` from the [latest release](../../releases/latest) and open it on the phone.
+- **iPhone:** open the web app at `https://anox-8007.github.io/4srishti/` in Safari, then Share → Add to Home Screen.
+
+## First-time setup in the app
+
+1. Get a free Gemini API key at <https://aistudio.google.com/apikey>.
+2. Open Settings (the gear icon), paste the key, and tap **Test connection**.
+3. **Vault:** upload a sample question paper for a subject, check its format, and save it.
+4. **Vault:** upload that subject's textbook chapters and confirm the suggested tags.
+5. **Generate:** pick the subject, chapters, format and difficulty, then tap **Generate papers**.
+6. **History:** reopen or reprint any paper, and tag it *Easy* or *Needs review*.
+
+Everything is stored on the device only. Use **Settings → Save backup** now and then.
+
+## How it's built
+
+- Flutter, one codebase for Android and the web.
+- AI: the Google Gemini API (free tier), called directly from the app with the parent's own
+  key. All AI calls go through `lib/gemini.dart`, so another service (such as Ollama) can be added later.
+- PDFs: each paper is built as an HTML page (`lib/pdf/paper_html.dart`) and printed to PDF
+  by the system print engine. This draws Hindi and Malayalam correctly.
+- Storage: on the device (`lib/storage.dart`).
+
+`android/` and `web/` aren't in the repository. GitHub Actions makes them with
+`flutter create`, then `tool/patch_platforms.py` adjusts them.
+
+## Builds
+
+Every push to `main` runs `.github/workflows/build.yml`. It:
+
+1. Checks the code and runs the tests.
+2. Builds the APK and publishes it as a GitHub release.
+3. Builds the web app and publishes it to GitHub Pages.
+
+One-time repository settings:
+
+- **Settings → Pages → Source:** set it to *GitHub Actions*.
+- **Settings → Secrets and variables → Actions:** add `ANDROID_KEYSTORE_BASE64` and
+  `ANDROID_KEYSTORE_PASSWORD`. These sign every APK with the same key, so a new APK
+  updates the installed app instead of needing a reinstall.
