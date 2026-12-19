@@ -46,7 +46,7 @@ jobs:
           code=$?
           cat analyze.txt
           if [ $code -ne 0 ]; then
-            grep -E "error â€¢" analyze.txt | head -40 | sed 's/^/::error::/'
+            grep -E "^ *error " analyze.txt | head -40 | sed 's/^/::error::/'
             exit 1
           fi
 
