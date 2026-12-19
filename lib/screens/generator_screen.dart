@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../gemini.dart';
 import '../models.dart';
 import '../storage.dart';
+import '../subject_style.dart';
 import '../widgets.dart';
 import 'history_screen.dart';
 
@@ -132,11 +133,16 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
               for (final s in store.subjects)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(s),
-                    selected: s == subject,
-                    onSelected: (_) => _pickSubject(s),
-                  ),
+                  child: Builder(builder: (context) {
+                    final saved = store.chaptersFor(s);
+                    return SubjectChip(
+                      subject: s,
+                      selected: s == subject,
+                      count: saved.length,
+                      needsReview: saved.any((c) => c.status == Status.review),
+                      onTap: () => _pickSubject(s),
+                    );
+                  }),
                 ),
             ],
           ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../gemini.dart';
 import '../models.dart';
 import '../storage.dart';
+import '../subject_style.dart';
 import '../widgets.dart';
 import 'template_editor.dart';
 
@@ -170,6 +171,7 @@ class VaultScreen extends StatelessWidget {
         for (final t in templates)
           Card(
             child: ListTile(
+              leading: SubjectAvatar(t.subject),
               title: Text('${t.subject} · ${t.name}'),
               subtitle: Text('${t.sections.length} sections · ${t.totalMarks} marks${t.timeAllowed.isEmpty ? '' : ' · ${t.timeAllowed}'}'),
               trailing: const Icon(Icons.chevron_right),
@@ -225,6 +227,7 @@ class _SubjectGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ExpansionTile(
+        leading: SubjectAvatar(subject),
         title: Text(subject),
         subtitle: Text('${chapters.length} chapter${chapters.length == 1 ? '' : 's'}'),
         children: [

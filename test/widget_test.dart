@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:srishti_papers/subject_style.dart';
 import 'package:srishti_papers/gemini.dart';
 import 'package:srishti_papers/models.dart';
 import 'package:srishti_papers/pdf/paper_html.dart';
@@ -21,6 +23,25 @@ Question _q({int options = 0}) => Question(
     );
 
 void main() {
+  testWidgets('subject chip shows its chapter count and review dot', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var tapped = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SubjectChip(subject: 'Maths', selected: false, count: 3, needsReview: true, onTap: () => tapped = true),
+      ),
+    ));
+    expect(find.bySemanticsLabel('Maths, 3 chapters, needs review'), findsOneWidget);
+    await tester.tap(find.byType(SubjectChip));
+    expect(tapped, isTrue);
+    semantics.dispose();
+  });
+
+  test('subjects added later still get a steady style', () {
+    expect(subjectStyle('Art').seed, subjectStyle('art').seed);
+    expect(subjectStyle('Hindi').glyph, 'अ');
+  });
+
   test('section totals count only the questions that must be answered', () {
     expect(_template().computedTotal, 2 * 1 + 2 * 3);
   });

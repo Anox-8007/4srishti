@@ -4,6 +4,7 @@ import '../models.dart';
 import '../pdf/output.dart';
 import '../pdf/paper_html.dart';
 import '../storage.dart';
+import '../subject_style.dart';
 import '../widgets.dart';
 
 /// Opens the question paper or answer key as a printable PDF.
@@ -52,6 +53,8 @@ class HistoryScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    SubjectAvatar(p.subject, radius: 14),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text('${p.subject} · ${p.chapterNames.join(', ')}',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
