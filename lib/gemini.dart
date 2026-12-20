@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'games.dart';
 import 'models.dart';
 
 class GeminiException implements Exception {
@@ -373,6 +374,46 @@ $material
       ));
     }
     return out;
+  }
+
+  // ---------- Games ----------
+
+  /// Makes every game for one chapter in a single request.
+  Future<GamePack> makeGamePack(Chapter c, String gradeTag) async {
+    const maxText = 60000;
+    final body = c.text.length > maxText ? c.text.substring(0, maxText) : c.text;
+    final language = c.language.isEmpty ? 'English' : c.language;
+    final script = language == 'English' ? '' : ', in its own script (never transliterate)';
+    final j = await _generate('''
+You make fun learning games for a young child ($gradeTag) from ONE textbook chapter.
+Use only facts from the chapter below. Keep every line short, simple and friendly,
+and right for the child's age. Write everything in $language$script.
+
+### Chapter: ${c.name}
+Subject: ${c.subject}
+Topic: ${c.topic}
+Key concepts: ${c.concepts.join(', ')}
+$body
+
+Return JSON only, in exactly this shape:
+{
+  "quiz": [ 10 items: {"q": "question", "options": ["4 short options"], "answer": index of the right option (0-3), "explain": "one cheerful sentence saying why"} ],
+  "cards": [ 10 items: {"front": "a word, term or question", "back": "its meaning or answer, under 15 words"} ],
+  "pairs": [ 6 items: {"left": "1 to 4 words", "right": "1 to 4 words that go with it"} ],
+  "truths": [ 10 items: {"statement": "a short sentence", "true": true or false, "explain": "one short sentence giving the right fact"} ]
+}
+
+Rules:
+- Exactly one option is right in each quiz item. Put the right option in a different position each time.
+- Every left and every right in "pairs" is different from the others, so each has only one match.
+- About half of "truths" are true and half are false. A false one changes one fact; it is never a trick question.
+- No questions about page numbers, pictures you cannot see, or the book itself.
+''', temperature: 0.7);
+    final pack = GamePack.fromJson(j, chapterId: c.id);
+    if (!pack.isPlayable) {
+      throw GeminiException('Gemini couldn\'t make games from this chapter. Try again, or add more pages to it.');
+    }
+    return pack;
   }
 }
 

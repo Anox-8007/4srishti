@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'games.dart';
 import 'models.dart';
 
 /// All app data, kept on the device only.
@@ -18,6 +19,10 @@ class AppStore extends ChangeNotifier {
   List<Chapter> chapters = [];
   List<StyleTemplate> templates = [];
   List<Paper> papers = [];
+
+  /// Games per chapter id, and the child's stars and streak.
+  Map<String, GamePack> gamePacks = {};
+  PlayProgress progress = PlayProgress();
 
   SharedPreferences? _prefs;
 
@@ -51,6 +56,12 @@ class AppStore extends ChangeNotifier {
         .whereType<Map>()
         .map((e) => Paper.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    gamePacks = {
+      for (final e in (j['gamePacks'] as List? ?? []).whereType<Map>())
+        toStr(e['chapterId']): GamePack.fromJson(Map<String, dynamic>.from(e)),
+    }..removeWhere((id, p) => id.isEmpty || !p.isPlayable);
+    final prog = j['progress'];
+    progress = prog is Map ? PlayProgress.fromJson(Map<String, dynamic>.from(prog)) : PlayProgress();
   }
 
   Map<String, dynamic> _toJson({bool includeKey = true}) => {
@@ -62,6 +73,8 @@ class AppStore extends ChangeNotifier {
         'chapters': chapters.map((c) => c.toJson()).toList(),
         'templates': templates.map((t) => t.toJson()).toList(),
         'papers': papers.map((p) => p.toJson()).toList(),
+        'gamePacks': gamePacks.values.map((g) => g.toJson()).toList(),
+        'progress': progress.toJson(),
       };
 
   Future<void> save() async {
@@ -130,6 +143,7 @@ class AppStore extends ChangeNotifier {
       existing.concepts = {...existing.concepts, ...draft.concepts}.toList();
       if (existing.topic.isEmpty) existing.topic = draft.topic;
       existing.updatedAt = DateTime.now();
+      gamePacks.remove(existing.id); // new pages, so make fresh games next time
       await save();
       return existing;
     }
@@ -141,6 +155,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> deleteChapter(Chapter c) async {
     chapters.removeWhere((e) => e.id == c.id);
+    gamePacks.remove(c.id);
     await save();
   }
 
@@ -186,6 +201,24 @@ class AppStore extends ChangeNotifier {
       final c = chapterById(id);
       if (c != null) c.status = s;
     }
+    await save();
+  }
+
+  Future<void> saveGamePack(GamePack g) async {
+    gamePacks[g.chapterId] = g;
+    await save();
+  }
+
+  /// Adds a finished game's stars. A quiz with many wrong answers tags its
+  /// chapter "Needs review", which feeds the "Weak areas only" paper preset.
+  Future<void> recordGame({
+    required Chapter chapter,
+    required int stars,
+    bool perfectQuiz = false,
+    bool struggled = false,
+  }) async {
+    progress.record(stars: stars, subject: chapter.subject, when: DateTime.now(), perfectQuiz: perfectQuiz);
+    if (struggled) chapter.status = Status.review;
     await save();
   }
 

@@ -16,7 +16,7 @@ the format of one of your sample papers exactly.
 4. **Subjects:** tap **Add a chapter** for each textbook chapter and confirm the suggested tags.
 5. **Make:** pick the subject, chapters, format and difficulty, then tap **Make my paper**.
 6. **My papers:** reopen, print or share any paper, and tag it *Easy* or *Needs review*.
-7. **Play:** games made from the chapters are coming in the next update.
+7. **Play:** pick a chapter and play Quick quiz, Flashcards, Match the pairs or True or false. The games are made from the chapter once and saved, so replaying is free. Stars, a daily streak and stickers keep it fun, and a quiz with many wrong answers tags its chapter *Needs review*.
 
 Everything is stored on the device only. Use **Settings → Save backup** now and then.
 
