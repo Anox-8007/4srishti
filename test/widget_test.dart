@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:srishti_papers/main.dart';
+import 'package:srishti_papers/nav.dart';
 import 'package:srishti_papers/subject_style.dart';
 import 'package:srishti_papers/gemini.dart';
 import 'package:srishti_papers/models.dart';
@@ -24,6 +26,22 @@ Question _q({int options = 0}) => Question(
     );
 
 void main() {
+  testWidgets('home shows the make-a-paper banner and five tabs that switch', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const SrishtiApp());
+    expect(find.text('Make a practice paper'), findsOneWidget);
+    for (final label in ['Home', 'Subjects', 'Make', 'Play', 'My papers']) {
+      expect(find.text(label), findsWidgets);
+    }
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(appTab.value, AppTab.play);
+    expect(find.text("Let's play!"), findsOneWidget);
+    appTab.value = AppTab.home;
+  });
+
   testWidgets('subject chip shows its chapter count and review dot', (tester) async {
     final semantics = tester.ensureSemantics();
     var tapped = false;

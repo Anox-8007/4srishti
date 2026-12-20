@@ -4,244 +4,114 @@ import 'package:flutter/material.dart';
 import '../gemini.dart';
 import '../models.dart';
 import '../storage.dart';
-import '../subject_style.dart';
 import '../widgets.dart';
 import 'template_editor.dart';
 
-class VaultScreen extends StatelessWidget {
-  const VaultScreen({super.key});
-
-  Future<List<PickedDoc>?> _pick(BuildContext context) async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'pdf'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return null;
-    final docs = <PickedDoc>[
-      for (final f in result.files)
-        if (f.bytes != null) PickedDoc(f.name, f.bytes!),
-    ];
-    if (docs.isEmpty && context.mounted) showMessage(context, 'Those files couldn\'t be read. Try again.');
-    return docs.isEmpty ? null : docs;
-  }
-
-  Future<void> _uploadChapter(BuildContext context) async {
-    final docs = await _pick(context);
-    if (docs == null || !context.mounted) return;
-    final ai = Gemini(store.apiKey, store.model);
-    final draft = await runWithProgress(
-      context,
-      'Reading ${docs.length} file${docs.length == 1 ? '' : 's'}… This can take a minute.',
-      () => ai.readChapter(docs, store.subjects, store.gradeTag),
-    );
-    if (draft == null || !context.mounted) return;
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => ConfirmChapterSheet(draft: draft),
-    );
-    if (saved == true && context.mounted) showMessage(context, 'Chapter saved');
-  }
-
-  Future<void> _uploadSample(BuildContext context) async {
-    final docs = await _pick(context);
-    if (docs == null || !context.mounted) return;
-    final ai = Gemini(store.apiKey, store.model);
-    final template = await runWithProgress(
-      context,
-      'Reading the sample paper\'s format…',
-      () => ai.readSamplePaper(docs, store.subjects),
-    );
-    if (template == null || !context.mounted) return;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => TemplateEditor(template: template, isNew: true)),
-    );
-    if (saved == true && context.mounted) showMessage(context, 'Format saved');
-  }
-
-  void _chapterActions(BuildContext context, Chapter c) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text('${c.subject} · ${c.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${c.pages} pages · ${c.concepts.length} concepts\n${c.concepts.take(8).join(', ')}'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.check_circle_outline),
-              title: const Text('Mark as easy'),
-              onTap: () {
-                store.setChapterStatus(c, Status.easy);
-                Navigator.of(ctx).pop();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Mark as needs review'),
-              onTap: () {
-                store.setChapterStatus(c, Status.review);
-                Navigator.of(ctx).pop();
-              },
-            ),
-            if (c.status != Status.none)
-              ListTile(
-                leading: const Icon(Icons.clear),
-                title: const Text('Clear tag'),
-                onTap: () {
-                  store.setChapterStatus(c, Status.none);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete chapter'),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                if (await confirm(context, 'Delete chapter?', '"${c.name}" will be removed from the vault.')) {
-                  await store.deleteChapter(c);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final chapters = store.currentChapters;
-    final templates = store.currentTemplates;
-    final theme = Theme.of(context);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text(store.gradeTag, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _UploadCard(
-                icon: Icons.menu_book_outlined,
-                title: 'Upload chapter',
-                subtitle: 'Textbook photos or PDF',
-                onTap: () => _uploadChapter(context),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _UploadCard(
-                icon: Icons.description_outlined,
-                title: 'Upload sample paper',
-                subtitle: 'Saved as a format',
-                onTap: () => _uploadSample(context),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Text('Chapters', style: theme.textTheme.titleMedium),
-        if (chapters.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Upload the first chapter to start. You can add more pages to a chapter later by uploading them with the same chapter name.'),
-          ),
-        for (final subject in store.subjects)
-          if (chapters.any((c) => c.subject == subject))
-            _SubjectGroup(
-              subject: subject,
-              chapters: store.chaptersFor(subject),
-              onTap: (c) => _chapterActions(context, c),
-            ),
-        const SizedBox(height: 20),
-        Text('Paper formats', style: theme.textTheme.titleMedium),
-        if (templates.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Upload a sample question paper for each subject. New papers will copy its format exactly.'),
-          ),
-        for (final t in templates)
-          Card(
-            child: ListTile(
-              leading: SubjectAvatar(t.subject),
-              title: Text('${t.subject} · ${t.name}'),
-              subtitle: Text('${t.sections.length} sections · ${t.totalMarks} marks${t.timeAllowed.isEmpty ? '' : ' · ${t.timeAllowed}'}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => TemplateEditor(template: t, isNew: false)),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+Future<List<PickedDoc>?> _pick(BuildContext context) async {
+  final result = await FilePicker.platform.pickFiles(
+    allowMultiple: true,
+    type: FileType.custom,
+    allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'pdf'],
+    withData: true,
+  );
+  if (result == null || result.files.isEmpty) return null;
+  final docs = <PickedDoc>[
+    for (final f in result.files)
+      if (f.bytes != null) PickedDoc(f.name, f.bytes!),
+  ];
+  if (docs.isEmpty && context.mounted) showMessage(context, 'Those files couldn\'t be read. Try again.');
+  return docs.isEmpty ? null : docs;
 }
 
-class _UploadCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  const _UploadCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            children: [
-              Icon(icon, size: 28, color: scheme.primary),
-              const SizedBox(height: 6),
-              Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+/// Reads textbook pages with the AI, then lets the parent confirm the tags.
+Future<void> uploadChapter(BuildContext context) async {
+  final docs = await _pick(context);
+  if (docs == null || !context.mounted) return;
+  final ai = Gemini(store.apiKey, store.model);
+  final draft = await runWithProgress(
+    context,
+    'Reading ${docs.length} file${docs.length == 1 ? '' : 's'}… This can take a minute.',
+    () => ai.readChapter(docs, store.subjects, store.gradeTag),
+  );
+  if (draft == null || !context.mounted) return;
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => ConfirmChapterSheet(draft: draft),
+  );
+  if (saved == true && context.mounted) showMessage(context, 'Chapter saved');
 }
 
-class _SubjectGroup extends StatelessWidget {
-  final String subject;
-  final List<Chapter> chapters;
-  final void Function(Chapter) onTap;
-  const _SubjectGroup({required this.subject, required this.chapters, required this.onTap});
+/// Reads a sample paper's format, then opens it for checking.
+Future<void> uploadSample(BuildContext context) async {
+  final docs = await _pick(context);
+  if (docs == null || !context.mounted) return;
+  final ai = Gemini(store.apiKey, store.model);
+  final template = await runWithProgress(
+    context,
+    'Reading the sample paper\'s format…',
+    () => ai.readSamplePaper(docs, store.subjects),
+  );
+  if (template == null || !context.mounted) return;
+  final saved = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(builder: (_) => TemplateEditor(template: template, isNew: true)),
+  );
+  if (saved == true && context.mounted) showMessage(context, 'Format saved');
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ExpansionTile(
-        leading: SubjectAvatar(subject),
-        title: Text(subject),
-        subtitle: Text('${chapters.length} chapter${chapters.length == 1 ? '' : 's'}'),
+/// Tag, inspect or delete a chapter.
+void chapterActions(BuildContext context, Chapter c) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final c in chapters)
+          ListTile(
+            title: Text('${c.subject} · ${c.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text('${c.pages} pages · ${c.concepts.length} concepts\n${c.concepts.take(8).join(', ')}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline),
+            title: const Text('Mark as easy'),
+            onTap: () {
+              store.setChapterStatus(c, Status.easy);
+              Navigator.of(ctx).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: const Text('Mark as needs review'),
+            onTap: () {
+              store.setChapterStatus(c, Status.review);
+              Navigator.of(ctx).pop();
+            },
+          ),
+          if (c.status != Status.none)
             ListTile(
-              title: Text(c.name),
-              subtitle: Text([if (c.topic.isNotEmpty) c.topic, '${c.pages} pages'].join(' · ')),
-              trailing: StatusBadge(c.status),
-              onTap: () => onTap(c),
+              leading: const Icon(Icons.clear),
+              title: const Text('Clear tag'),
+              onTap: () {
+                store.setChapterStatus(c, Status.none);
+                Navigator.of(ctx).pop();
+              },
             ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: const Text('Delete chapter'),
+            onTap: () async {
+              Navigator.of(ctx).pop();
+              if (await confirm(context, 'Delete chapter?', '"${c.name}" will be removed from the vault.')) {
+                await store.deleteChapter(c);
+              }
+            },
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Shows what the AI read from the pages, for the parent to confirm or change.

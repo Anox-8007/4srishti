@@ -1,51 +1,45 @@
 import 'package:flutter/material.dart';
 
-/// Each subject's own colour and symbol, used on chips, the vault and History.
+import 'theme.dart';
+
+/// Each subject's own colour, soft tint and symbol, used on tiles, chips and cards.
 class SubjectStyle {
-  final Color seed;
+  final Color seed; // the strong colour, for icon tiles and selected chips
+  final Color tint; // the pastel background for tiles
   final IconData? icon;
   final String? glyph; // a letter in the subject's own script, used instead of an icon
 
-  const SubjectStyle(this.seed, {this.icon, this.glyph});
-
-  static final Map<String, ColorScheme> _schemes = {};
-
-  ColorScheme scheme(Brightness brightness) => _schemes.putIfAbsent(
-        '${seed.toARGB32()}-${brightness.name}',
-        () => ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: brightness,
-          dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-        ),
-      );
+  const SubjectStyle(this.seed, this.tint, {this.icon, this.glyph});
 
   Widget leading(Color color, double size) => glyph != null
-      ? Text(glyph!, style: TextStyle(color: color, fontSize: size * 0.9, height: 1, fontWeight: FontWeight.w600))
-      : Icon(icon ?? Icons.menu_book_outlined, color: color, size: size);
+      ? Text(glyph!,
+          style: TextStyle(
+              fontFamily: displayFont, color: color, fontSize: size * 0.95, height: 1.1, fontWeight: FontWeight.w800))
+      : Icon(icon ?? Icons.menu_book_rounded, color: color, size: size);
 }
 
 const _known = <String, SubjectStyle>{
-  'maths': SubjectStyle(Color(0xFF185FA5), icon: Icons.calculate_outlined),
-  'math': SubjectStyle(Color(0xFF185FA5), icon: Icons.calculate_outlined),
-  'science': SubjectStyle(Color(0xFF3B6D11), icon: Icons.science_outlined),
-  'english': SubjectStyle(Color(0xFF534AB7), icon: Icons.abc),
-  'hindi': SubjectStyle(Color(0xFF993C1D), glyph: 'अ'),
-  'malayalam': SubjectStyle(Color(0xFF0F6E56), glyph: 'അ'),
-  'social studies': SubjectStyle(Color(0xFF854F0B), icon: Icons.public),
-  'bahrain history': SubjectStyle(Color(0xFFA32D2D), icon: Icons.account_balance_outlined),
-  'ahpl': SubjectStyle(Color(0xFF993556), icon: Icons.auto_awesome_outlined),
-  'gk': SubjectStyle(Color(0xFF5E5E5E), icon: Icons.lightbulb_outline),
+  'maths': SubjectStyle(Color(0xFF1E5BC6), Color(0xFFE3EDFF), icon: Icons.calculate_rounded),
+  'math': SubjectStyle(Color(0xFF1E5BC6), Color(0xFFE3EDFF), icon: Icons.calculate_rounded),
+  'science': SubjectStyle(Color(0xFF2F7D4F), Color(0xFFE2F5E8), icon: Icons.eco_rounded),
+  'english': SubjectStyle(Color(0xFF5B45C2), Color(0xFFEEE8FF), icon: Icons.abc_rounded),
+  'hindi': SubjectStyle(Color(0xFFB4461F), Color(0xFFFFE9DF), glyph: 'अ'),
+  'malayalam': SubjectStyle(Color(0xFF0F7563), Color(0xFFDDF4F0), glyph: 'അ'),
+  'social studies': SubjectStyle(Color(0xFF9A5B00), Color(0xFFFFF1D6), icon: Icons.public_rounded),
+  'bahrain history': SubjectStyle(Color(0xFFB23A3A), Color(0xFFFFE3E3), icon: Icons.account_balance_rounded),
+  'ahpl': SubjectStyle(Color(0xFFA8326E), Color(0xFFFCE6F1), icon: Icons.auto_awesome_rounded),
+  'gk': SubjectStyle(Color(0xFF4D5670), Color(0xFFECEEF4), icon: Icons.lightbulb_rounded),
 };
 
-const _spare = <Color>[
-  Color(0xFF185FA5),
-  Color(0xFF3B6D11),
-  Color(0xFF534AB7),
-  Color(0xFF993C1D),
-  Color(0xFF0F6E56),
-  Color(0xFF854F0B),
-  Color(0xFFA32D2D),
-  Color(0xFF993556),
+const _spare = <SubjectStyle>[
+  SubjectStyle(Color(0xFF1E5BC6), Color(0xFFE3EDFF)),
+  SubjectStyle(Color(0xFF2F7D4F), Color(0xFFE2F5E8)),
+  SubjectStyle(Color(0xFF5B45C2), Color(0xFFEEE8FF)),
+  SubjectStyle(Color(0xFFB4461F), Color(0xFFFFE9DF)),
+  SubjectStyle(Color(0xFF0F7563), Color(0xFFDDF4F0)),
+  SubjectStyle(Color(0xFF9A5B00), Color(0xFFFFF1D6)),
+  SubjectStyle(Color(0xFFB23A3A), Color(0xFFFFE3E3)),
+  SubjectStyle(Color(0xFFA8326E), Color(0xFFFCE6F1)),
 ];
 
 /// Known subjects get fixed styles; a subject added later gets a steady colour
@@ -55,7 +49,7 @@ SubjectStyle subjectStyle(String subject) {
   final known = _known[key];
   if (known != null) return known;
   final hash = key.codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0x7fffffff);
-  return SubjectStyle(_spare[hash % _spare.length], icon: Icons.menu_book_outlined);
+  return _spare[hash % _spare.length];
 }
 
 /// Colour pill for picking a subject, with the number of saved chapters and a
@@ -78,12 +72,10 @@ class SubjectChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final style = subjectStyle(subject);
-    final cs = style.scheme(theme.brightness);
-    final bg = selected ? cs.primary : cs.primaryContainer;
-    final fg = selected ? cs.onPrimary : cs.onPrimaryContainer;
-    final shape = StadiumBorder(side: BorderSide(color: cs.primary, width: 1));
+    final bg = selected ? style.seed : style.tint;
+    final fg = selected ? Colors.white : style.seed;
+    const shape = StadiumBorder();
 
     return Semantics(
       button: true,
@@ -97,34 +89,28 @@ class SubjectChip extends StatelessWidget {
           customBorder: shape,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+            padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 style.leading(fg, 18),
                 const SizedBox(width: 6),
-                Text(
-                  subject,
-                  style: TextStyle(color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
-                ),
+                Text(subject, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14)),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                   decoration: BoxDecoration(
-                    color: selected ? cs.onPrimary : cs.surface,
+                    color: selected ? Colors.white : Colors.white.withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.primary),
-                  ),
+                  child: Text('$count', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: style.seed)),
                 ),
                 if (needsReview) ...[
                   const SizedBox(width: 5),
                   Container(
                     width: 8,
                     height: 8,
-                    decoration: BoxDecoration(color: theme.colorScheme.error, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.reviewFg, shape: BoxShape.circle),
                   ),
                 ],
               ],
@@ -136,20 +122,87 @@ class SubjectChip extends StatelessWidget {
   }
 }
 
-/// Small round badge in the subject's colour, for lists.
+/// Rounded square badge in the subject's colour, for lists and cards.
 class SubjectAvatar extends StatelessWidget {
   final String subject;
   final double radius;
-  const SubjectAvatar(this.subject, {super.key, this.radius = 16});
+  const SubjectAvatar(this.subject, {super.key, this.radius = 20});
 
   @override
   Widget build(BuildContext context) {
     final style = subjectStyle(subject);
-    final cs = style.scheme(Theme.of(context).brightness);
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: cs.primary,
-      child: style.leading(cs.onPrimary, radius),
+    final size = radius * 2;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: style.seed, borderRadius: BorderRadius.circular(size * 0.3)),
+      child: style.leading(Colors.white, radius * 1.05),
+    );
+  }
+}
+
+/// Big pastel tile for the subject grid on Home and in Subjects.
+class SubjectTile extends StatelessWidget {
+  final String subject;
+  final String caption;
+  final bool needsReview;
+  final VoidCallback onTap;
+  const SubjectTile(
+      {super.key, required this.subject, required this.caption, required this.onTap, this.needsReview = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = subjectStyle(subject);
+    return Semantics(
+      button: true,
+      label: '$subject, $caption${needsReview ? ', needs review' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: style.tint,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(clipBehavior: Clip.none, children: [
+                  SubjectAvatar(subject, radius: 22),
+                  if (needsReview)
+                    Positioned(
+                      right: -3,
+                      top: -3,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: AppColors.reviewFg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Flexible(
+                  child: Text(subject,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13, height: 1.15, color: AppColors.ink)),
+                ),
+                const SizedBox(height: 2),
+                Text(caption,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF4A5272))),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
