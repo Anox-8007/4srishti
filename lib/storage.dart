@@ -9,7 +9,12 @@ import 'models.dart';
 /// All app data, kept on the device only.
 class AppStore extends ChangeNotifier {
   static const _key = 'srishti_data_v1';
-  static const defaultModel = 'gemini-flash-latest';
+  /// Flash-Lite: lighter and faster, and less often "busy" on the free tier.
+  static const defaultModel = 'gemini-3.5-flash-lite';
+
+  /// Earlier defaults. Someone still on one of these moves to the new
+  /// default; a model typed in Settings by hand is kept.
+  static const _oldDefaults = {'gemini-flash-latest'};
 
   String apiKey = '';
   String model = defaultModel;
@@ -40,7 +45,8 @@ class AppStore extends ChangeNotifier {
 
   void _fromJson(Map<String, dynamic> j) {
     apiKey = toStr(j['apiKey']);
-    model = toStr(j['model']).isEmpty ? defaultModel : toStr(j['model']);
+    final savedModel = toStr(j['model']).trim();
+    model = savedModel.isEmpty || _oldDefaults.contains(savedModel) ? defaultModel : savedModel;
     if (toStr(j['gradeTag']).isNotEmpty) gradeTag = toStr(j['gradeTag']);
     final subj = strList(j['subjects']);
     if (subj.isNotEmpty) subjects = subj;

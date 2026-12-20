@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:srishti_papers/gemini.dart';
+import 'package:srishti_papers/storage.dart';
 
 http.Response _ok() => http.Response('{"candidates":[{"content":{"parts":[{"text":"{\\"ok\\": true}"}]}}]}', 200);
 
@@ -36,5 +38,14 @@ void main() {
     });
     await expectLater(Gemini('key', 'm', client: client).testConnection(), throwsA(isA<GeminiException>()));
     expect(calls, 1);
+  });
+
+  test('the old default model moves to Flash-Lite, a hand-typed model is kept', () async {
+    SharedPreferences.setMockInitialValues({});
+    final a = AppStore();
+    await a.importBackup('{"chapters": [], "model": "gemini-flash-latest"}');
+    expect(a.model, 'gemini-3.5-flash-lite');
+    await a.importBackup('{"chapters": [], "model": "gemini-3.6-flash"}');
+    expect(a.model, 'gemini-3.6-flash');
   });
 }
