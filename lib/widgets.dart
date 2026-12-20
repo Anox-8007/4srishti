@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'theme.dart';
 
 class StatusBadge extends StatelessWidget {
   final Status status;
@@ -9,24 +10,156 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (status == Status.none) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
     final review = status == Status.review;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: review ? scheme.errorContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(6),
+        color: review ? AppColors.reviewBg : AppColors.easyBg,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         review ? 'Needs review' : 'Easy',
         style: TextStyle(
           fontSize: 12,
-          color: review ? scheme.onErrorContainer : scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w800,
+          color: review ? AppColors.reviewFg : AppColors.easyFg,
         ),
       ),
     );
   }
 }
+
+/// White rounded card with a soft shadow, the base of most screens.
+class SoftCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color color;
+  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.onTap, this.color = Colors.white});
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: cardShadow),
+      child: Material(
+        color: color,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Coloured header with rounded bottom corners, used at the top of each tab.
+class ColourHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Color color;
+  final Widget? leading;
+  final Widget? trailing;
+  final Widget? bottom;
+  final double extraBottom;
+  const ColourHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.color = AppColors.blue,
+    this.leading,
+    this.trailing,
+    this.bottom,
+    this.extraBottom = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 14, 14, 18 + extraBottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: displayStyle(28, color: Colors.white)),
+                    if (subtitle != null)
+                      Text(subtitle!,
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.85))),
+                  ]),
+                ),
+                if (trailing != null) trailing!,
+              ]),
+              if (bottom != null) ...[const SizedBox(height: 12), bottom!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round white-on-colour icon button for headers.
+class HeaderIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  const HeaderIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.18),
+        foregroundColor: Colors.white,
+        fixedSize: const Size(44, 44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: Icon(icon),
+    );
+  }
+}
+
+/// Big yellow call-to-action button with a chunky bottom edge.
+class BigButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  const BigButton({super.key, required this.label, this.icon, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: enabled ? const [BoxShadow(color: AppColors.yellowDeep, offset: Offset(0, 4))] : null,
+      ),
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w800, fontSize: 17)),
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon),
+        label: Text(label),
+      ),
+    );
+  }
+}
+
+String plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'nav.dart';
 import 'screens/generator_screen.dart';
 import 'screens/history_screen.dart';
-import 'screens/settings_screen.dart';
-import 'screens/vault_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/play_screen.dart';
+import 'screens/subjects_screen.dart';
 import 'storage.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,72 +23,45 @@ class SrishtiApp extends StatelessWidget {
     return MaterialApp(
       title: 'Srishti Papers',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF3F51B5), useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xFF3F51B5),
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: buildTheme(),
+      themeMode: ThemeMode.light,
       home: const HomeShell(),
     );
   }
 }
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _tab = 0;
-
-  static const _titles = ['Knowledge vault', 'New paper', 'History'];
-
-  void _openSettings() {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-  }
+  static const _tabs = [
+    (AppTab.home, Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (AppTab.subjects, Icons.menu_book_outlined, Icons.menu_book_rounded, 'Subjects'),
+    (AppTab.make, Icons.add_circle_outline_rounded, Icons.add_circle_rounded, 'Make'),
+    (AppTab.play, Icons.sports_esports_outlined, Icons.sports_esports_rounded, 'Play'),
+    (AppTab.papers, Icons.description_outlined, Icons.description_rounded, 'My papers'),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, appTab]),
       builder: (context, _) {
-        final pages = [
-          const VaultScreen(),
-          GeneratorScreen(onGenerated: () => setState(() => _tab = 2)),
-          const HistoryScreen(),
-        ];
+        final tab = appTab.value;
+        final page = switch (tab) {
+          AppTab.home => const HomeScreen(),
+          AppTab.subjects => const SubjectsScreen(),
+          AppTab.make => GeneratorScreen(onGenerated: () => appTab.value = AppTab.papers),
+          AppTab.play => const PlayScreen(),
+          AppTab.papers => const HistoryScreen(),
+        };
         return Scaffold(
-          appBar: AppBar(
-            title: Text(_titles[_tab]),
-            actions: [
-              IconButton(
-                tooltip: 'Settings',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: _openSettings,
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (store.apiKey.isEmpty)
-                MaterialBanner(
-                  content: const Text('Add your free Gemini API key so the app can read pages and write papers.'),
-                  leading: const Icon(Icons.key_outlined),
-                  actions: [TextButton(onPressed: _openSettings, child: const Text('Open settings'))],
-                ),
-              Expanded(child: pages[_tab]),
-            ],
-          ),
+          body: page,
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Vault'),
-              NavigationDestination(icon: Icon(Icons.edit_document), label: 'Generate'),
-              NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+            selectedIndex: tab.index,
+            onDestinationSelected: (i) => appTab.value = AppTab.values[i],
+            destinations: [
+              for (final (_, icon, selectedIcon, label) in _tabs)
+                NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selectedIcon), label: label),
             ],
           ),
         );
