@@ -6,6 +6,7 @@ import '../storage.dart';
 import '../subject_style.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'account_section.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'subjects_screen.dart';
@@ -66,6 +67,7 @@ class HomeScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _MakeBanner(onTap: () => appTab.value = AppTab.make),
+                const ReconnectBanner(),
                 if (store.apiKey.isEmpty) ...[
                   const SizedBox(height: 10),
                   SoftCard(

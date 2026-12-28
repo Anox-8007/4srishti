@@ -6,6 +6,7 @@ template changed, so a build never silently loses a setting.
 import json
 import pathlib
 import re
+import shutil
 import sys
 
 APP_NAME = "Srishti Papers"
@@ -30,7 +31,36 @@ if "android.permission.INTERNET" not in m:
 m, n = re.subn(r'android:label="[^"]*"', f'android:label="{APP_NAME}"', m, count=1)
 if n == 0:
     fail("android:label not found in AndroidManifest.xml")
+
+# ---- Phone backups: everything except lib/private_files_io.dart's folder,
+# which holds the Gemini key and this device's sync id ----
+if "android:allowBackup" in m or "android:dataExtractionRules" in m:
+    fail("the Flutter template now sets its own backup rules; merge them with ours")
+m, n = re.subn(
+    r"<application\b",
+    '<application\n        android:allowBackup="true"'
+    '\n        android:fullBackupContent="@xml/backup_rules"'
+    '\n        android:dataExtractionRules="@xml/data_extraction_rules"',
+    m,
+    count=1,
+)
+if n == 0:
+    fail("<application> not found in AndroidManifest.xml")
 manifest.write_text(m, encoding="utf-8")
+xml = root / "android/app/src/main/res/xml"
+xml.mkdir(parents=True, exist_ok=True)
+PRIVATE = '<exclude domain="file" path="private/"/>'
+(xml / "backup_rules.xml").write_text(
+    f'<?xml version="1.0" encoding="utf-8"?>\n<full-backup-content>\n    {PRIVATE}\n</full-backup-content>\n',
+    encoding="utf-8",
+)
+(xml / "data_extraction_rules.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<data-extraction-rules>\n'
+    f"    <cloud-backup>{PRIVATE}</cloud-backup>\n"
+    f"    <device-transfer>{PRIVATE}</device-transfer>\n"
+    "</data-extraction-rules>\n",
+    encoding="utf-8",
+)
 
 # ---- Android launch screen: the same sky as the opening animation ----
 for folder in ("drawable", "drawable-v21"):
@@ -92,6 +122,10 @@ if "<body>" not in h:
     fail("<body> not found in web/index.html")
 h = h.replace("<body>", f'<body style="background-color: {SKY}">', 1)
 index.write_text(h, encoding="utf-8")
+
+# ---- Web: the PDF maker, served with the app ----
+for f in (root / "tool/web").iterdir():
+    shutil.copy(f, root / "web" / f.name)
 
 webmanifest = root / "web/manifest.json"
 w = json.loads(webmanifest.read_text(encoding="utf-8"))

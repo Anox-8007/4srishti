@@ -84,8 +84,11 @@ table.sum td,table.sum th{border:1px solid #111;padding:3px 6px;text-align:cente
 /// Runs inside a hidden frame on the web: the browser draws the page (so Hindi
 /// and Malayalam come out right), html2pdf turns it into A4 pages, and the
 /// file goes back to the app through `parent.srishtiPdfDone`.
+///
+/// html2pdf is served with the app (tool/web, copied by patch_platforms.py), not
+/// from another website: this frame can reach the app's saved data.
 const _pdfScript = '''
-<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"
+<script src="html2pdf.bundle.min.js"
   onerror="parent.srishtiPdfDone(null,'The PDF tool could not load. Check the internet connection.')"></script>
 <script>
 window.addEventListener("load", function () {

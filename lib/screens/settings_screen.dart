@@ -8,7 +8,9 @@ import '../app_version.dart';
 import '../gemini.dart';
 import '../pdf/output.dart';
 import '../storage.dart';
+import '../sync/cloud_sync.dart';
 import '../widgets.dart';
+import 'account_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -95,7 +97,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['json'], withData: true);
     final bytes = r?.files.firstOrNull?.bytes;
     if (bytes == null || !mounted) return;
-    final ok = await confirm(context, 'Restore backup?', 'This replaces everything in the app with the backup\'s contents.', action: 'Restore');
+    final ok = await confirm(context, 'Restore backup?', cloud.signedIn
+        ? 'This replaces everything in the app with the backup\'s contents, in your Google Drive and on your other devices too.'
+        : 'This replaces everything in the app with the backup\'s contents.', action: 'Restore');
     if (!ok) return;
     try {
       await store.importBackup(utf8.decode(bytes));
@@ -119,6 +123,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const AccountSection(),
+          const Divider(height: 40),
           Text('AI service', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text('Get a free key at aistudio.google.com/apikey and paste it here. It stays on this device.', style: muted),
@@ -201,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(height: 40),
           Text('Backup', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('Everything lives only on this device. Save a backup file now and then, and keep it somewhere safe. The API key isn\'t included.', style: muted),
+          Text('Save a backup file now and then, and keep it somewhere safe. Without a Google sign-in, everything lives only on this device. The API key isn\'t included.', style: muted),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: _export, icon: const Icon(Icons.download_outlined), label: const Text('Save backup'))),
