@@ -3,6 +3,8 @@
 on:
   push:
     branches: [main]
+  # Run by hand on another branch, it makes a test APK: a pre-release that
+  # isn't "latest", and the web app stays as it is.
   workflow_dispatch:
 
 permissions:
@@ -83,20 +85,24 @@ jobs:
       - name: Publish the APK as a release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: App build ${{ github.run_number }}
+          tag_name: ${{ github.ref == 'refs/heads/main' && 'build' || 'test' }}-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ github.ref == 'refs/heads/main' && 'App' || 'TEST' }} build ${{ github.run_number }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
           body: |
             Download **srishti-papers.apk** below and open it on the Android phone to install or update.
             iPhone web app: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           files: srishti-papers.apk
-          make_latest: true
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: build/web
 
   deploy-web:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

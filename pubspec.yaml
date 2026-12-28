@@ -15,6 +15,11 @@ dependencies:
   printing: '>=5.13.0 <6.0.0'
   pdf: '>=3.10.0 <5.0.0'
   web: '>=1.1.0 <3.0.0'
+  google_sign_in: '>=7.2.0 <8.0.0'
+  google_sign_in_platform_interface: '>=3.1.0 <4.0.0'
+  path_provider: '>=2.1.0 <3.0.0'
+  archive: '>=3.6.0 <5.0.0'
+  crypto: '>=3.0.0 <4.0.0'
 
 dev_dependencies:
   flutter_test:
@@ -25,6 +30,7 @@ flutter:
 
   assets:
     - assets/animations/opening.webp
+    - assets/images/google_g.png
 
   # Friendly rounded fonts, bundled so they work offline (SIL Open Font License,
   # see assets/fonts/OFL-*.txt).
