@@ -1,4 +1,5 @@
 import '../models.dart';
+import '../numbering.dart';
 
 /// Builds the printable pages as HTML. The system print engine turns them into
 /// PDFs, which draws Hindi and Malayalam correctly.
@@ -22,8 +23,20 @@ String _rich(String s, {required bool maths}) {
   return h.replaceAll('\n', '<br>');
 }
 
-String _number(String pattern, int n) =>
-    pattern.contains('1') ? pattern.replaceFirst('1', '$n') : '$n.';
+/// The label for a question: a section with its own numbering restarts at 1
+/// ([inSection]); otherwise the paper's numbering runs across the sections that
+/// have none of their own ([overall]).
+String _label(Paper p, PaperSection s, int inSection, int overall) =>
+    s.numbering.isNotEmpty ? formatNumber(s.numbering, inSection) : formatNumber(p.numbering, overall);
+
+String _marks(PaperSection s) => s.marksEach > 0 ? '[${s.marksEach}]' : '';
+
+/// The section bar, with a big part heading above it when a new part starts.
+String _sectionBar(PaperSection s) {
+  final part = s.part.isEmpty ? '' : '<div class="part">${_esc(s.part)}</div>';
+  final marks = s.marksEach > 0 ? _sectionMarks(s) : '';
+  return '$part<div class="sec"><span>${_esc(s.heading)}</span><span>$marks</span></div>';
+}
 
 String _optionLabel(int i) => '(${String.fromCharCode(97 + i)})';
 
@@ -62,6 +75,8 @@ table.match td{border:1px solid #999;padding:3px 10px;min-width:160px}
 .mark{font-size:10.5pt;color:#444;margin-top:2px}
 table.sum{width:100%;border-collapse:collapse;font-size:11pt;margin:6px 0 4px}
 table.sum td,table.sum th{border:1px solid #111;padding:3px 6px;text-align:center}
+.part{text-align:center;font-size:14pt;font-weight:700;text-decoration:underline;margin:22px 0 4px;break-after:avoid}
+.passage{border:1px solid #111;padding:8px 12px;margin:6px 0 10px;line-height:1.7;break-inside:avoid}
 .end{text-align:center;margin-top:18px;font-size:11pt}
 .foot{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:9pt;color:#555;display:flex;justify-content:space-between}
 ''';
@@ -115,7 +130,8 @@ String _header(Paper p, {required bool key}) {
   b.write('<div class="meta"><span>Chapters: ${_esc(p.chapterNames.join(', '))}</span>');
   if (p.timeAllowed.isNotEmpty && !key) b.write('<span>Time: ${_esc(p.timeAllowed)}</span>');
   if (key) b.write('<span>Difficulty: ${_esc(p.difficulty)}</span>');
-  b.write('<span>Maximum marks: ${p.totalMarks}</span></div>');
+  if (p.totalMarks > 0) b.write('<span>Maximum marks: ${p.totalMarks}</span>');
+  b.write('</div>');
   return b.toString();
 }
 
@@ -138,11 +154,14 @@ String questionPaperHtml(Paper p, {bool autoPrint = false, bool forPdf = false})
   }
   var n = 0;
   for (final s in p.sections) {
-    b.write('<div class="sec"><span>${_esc(s.heading)}</span><span>${_sectionMarks(s)}</span></div>');
-    final writeSpace = s.type == 'short' || s.type == 'long' || s.type == 'picture';
+    b.write(_sectionBar(s));
+    if (s.passage.isNotEmpty) b.write('<div class="passage">${_rich(s.passage, maths: false)}</div>');
+    final writeSpace = s.type == 'short' || s.type == 'long' || s.type == 'picture' || s.type == 'passage';
+    var inSection = 0;
     for (final q in s.questions) {
-      n++;
-      b.write('<div class="q"><span class="n">${_esc(_number(p.numbering, n))}</span><div class="t">');
+      if (s.numbering.isEmpty) n++;
+      inSection++;
+      b.write('<div class="q"><span class="n">${_esc(_label(p, s, inSection, n))}</span><div class="t">');
       b.write(_rich(q.text, maths: maths));
       if (q.options.isNotEmpty) {
         final long = q.options.any((o) => o.length > 18);
@@ -163,7 +182,7 @@ String questionPaperHtml(Paper p, {bool autoPrint = false, bool forPdf = false})
         b.write('</table>');
       }
       if (writeSpace) b.write('<div class="space${s.type == 'long' ? ' big' : ''}"></div>');
-      b.write('</div><span class="m">[${s.marksEach}]</span></div>');
+      b.write('</div><span class="m">${_marks(s)}</span></div>');
     }
   }
   b.write('<div class="end">— End of question paper —</div>');
@@ -191,10 +210,12 @@ String answerKeyHtml(Paper p, {bool autoPrint = false, bool forPdf = false}) {
 
   var n = 0;
   for (final s in p.sections) {
-    b.write('<div class="sec"><span>${_esc(s.heading)}</span><span>${_sectionMarks(s)}</span></div>');
+    b.write(_sectionBar(s));
+    var inSection = 0;
     for (final q in s.questions) {
-      n++;
-      b.write('<div class="q"><span class="n">${_esc(_number(p.numbering, n))}</span><div class="t">');
+      if (s.numbering.isEmpty) n++;
+      inSection++;
+      b.write('<div class="q"><span class="n">${_esc(_label(p, s, inSection, n))}</span><div class="t">');
       b.write('<span class="ans">${_rich(q.answer, maths: maths)}</span>');
       if (q.working.trim().isNotEmpty) {
         b.write('<div class="work">${_rich(q.working, maths: maths)}</div>');
@@ -202,7 +223,7 @@ String answerKeyHtml(Paper p, {bool autoPrint = false, bool forPdf = false}) {
       if (q.marking.trim().isNotEmpty) {
         b.write('<div class="mark"><b>Marking:</b> ${_rich(q.marking, maths: maths)}</div>');
       }
-      b.write('</div><span class="m">[${s.marksEach}]</span></div>');
+      b.write('</div><span class="m">${_marks(s)}</span></div>');
     }
   }
   b.write(_footer(p, key: true));
