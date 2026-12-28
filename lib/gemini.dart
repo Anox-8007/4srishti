@@ -54,7 +54,18 @@ class ChapterDraft {
 class Gemini {
   final String apiKey;
   final String model;
-  Gemini(this.apiKey, this.model);
+  final http.Client? _client;
+  Gemini(this.apiKey, this.model, {http.Client? client}) : _client = client;
+
+  /// Waits before each retry when Gemini is busy (503) or briefly fails.
+  static List<Duration> retryDelays = const [Duration(seconds: 3), Duration(seconds: 8), Duration(seconds: 15)];
+
+  static bool _isTemporary(int status) => status == 429 || status == 500 || status == 502 || status == 503 || status == 504;
+
+  Future<http.Response> _post(Uri url, Map<String, String> headers, String body) {
+    final c = _client;
+    return c == null ? http.post(url, headers: headers, body: body) : c.post(url, headers: headers, body: body);
+  }
 
   static const _base = 'https://generativelanguage.googleapis.com/v1beta';
   static const _maxChunkBytes = 12 * 1024 * 1024; // stays under the 20 MB request limit
@@ -84,20 +95,29 @@ class Gemini {
       },
     });
 
-    http.Response res;
-    try {
-      res = await http
-          .post(
-            Uri.parse('$_base/models/$model:generateContent'),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey.trim(),
-            },
-            body: body,
-          )
-          .timeout(const Duration(minutes: 5));
-    } catch (e) {
-      throw GeminiException('Couldn\'t reach Gemini. Check the internet connection and try again.');
+    // Gemini is sometimes busy for a few seconds (503), so try again a few
+    // times before showing an error.
+    late http.Response res;
+    for (var attempt = 0;; attempt++) {
+      final canRetry = attempt < retryDelays.length;
+      try {
+        res = await _post(
+          Uri.parse('$_base/models/$model:generateContent'),
+          {'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim()},
+          body,
+        ).timeout(const Duration(minutes: 5));
+      } catch (e) {
+        if (canRetry) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw GeminiException('Couldn\'t reach Gemini. Check the internet connection and try again.');
+      }
+      if (canRetry && _isTemporary(res.statusCode)) {
+        await Future<void>.delayed(retryDelays[attempt]);
+        continue;
+      }
+      break;
     }
 
     final raw = utf8.decode(res.bodyBytes);
@@ -117,6 +137,11 @@ class Gemini {
           throw GeminiException(detail.isEmpty
               ? 'Gemini refused the request. Check the API key in Settings.'
               : 'Gemini said: $detail');
+        case 500:
+        case 502:
+        case 503:
+        case 504:
+          throw GeminiException('Gemini is very busy right now. Wait a minute or two, then try again.');
         default:
           throw GeminiException('Gemini returned error ${res.statusCode}. ${detail.isEmpty ? 'Try again.' : detail}');
       }

@@ -154,7 +154,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             autocorrect: false,
             decoration: const InputDecoration(
               labelText: 'Model',
-              helperText: 'gemini-flash-latest always uses Google\'s newest Flash model',
+              helperMaxLines: 2,
+              helperText: 'gemini-3.5-flash-lite is light and fast. Use gemini-flash-latest for the bigger Flash model.',
               border: OutlineInputBorder(),
             ),
           ),
