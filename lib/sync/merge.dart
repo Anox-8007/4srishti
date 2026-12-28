@@ -170,13 +170,15 @@ Map<String, Json> _newest(Map<String, Json> a, Map<String, Json> b) {
 /// Compares the device's items with [state]'s stamps and records what changed
 /// since the last look. An item seen for the first time ever keeps the time it
 /// was made ([firstSeen]), so it can't beat a newer version already in Drive.
+/// So do the child's details, which a second device may ask for before it has
+/// seen the answers given on the first.
 void stampChanges(SyncState state, Map<String, Json> local, int now, int Function(String key, Json data) firstSeen) {
   int later(int previous) => now > previous ? now : previous + 1;
   local.forEach((key, data) {
     final hash = hashOf(data);
     final s = state.stamps[key];
     if (s == null) {
-      state.stamps[key] = Stamp(hash: hash, at: state.joined ? now : firstSeen(key, data));
+      state.stamps[key] = Stamp(hash: hash, at: state.joined && key != 'profile' ? now : firstSeen(key, data));
       state.dirty = true;
     } else if (s.deleted || s.hash != hash) {
       state.stamps[key] = Stamp(hash: hash, at: later(s.at));

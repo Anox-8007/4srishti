@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/opening_screen.dart';
 import 'screens/play_screen.dart';
+import 'screens/setup_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'storage.dart';
 import 'sync/cloud_sync.dart';
@@ -14,7 +15,7 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(SrishtiApp(home: OpeningScreen(ready: _load(), child: const LoginGate(child: HomeShell()))));
+  runApp(SrishtiApp(home: OpeningScreen(ready: _load(), child: const LoginGate(child: SetupGate(child: HomeShell())))));
 }
 
 Future<void> _load() async {

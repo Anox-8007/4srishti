@@ -1,5 +1,6 @@
 import '../models.dart';
 import '../numbering.dart';
+import '../profile.dart';
 
 /// Builds the printable pages as HTML. The system print engine turns them into
 /// PDFs, which draws Hindi and Malayalam correctly.
@@ -52,11 +53,12 @@ const _css = '''
 *{box-sizing:border-box}
 body{font-family:"Noto Sans","Noto Sans Devanagari","Noto Sans Malayalam","Segoe UI",Roboto,Arial,sans-serif;font-size:12.5pt;color:#111;line-height:1.5;margin:0}
 .top{text-align:center;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px}
+.school{font-size:15pt;font-weight:700;margin:0 0 2px}
 .top h1{font-size:17pt;margin:0}.top h2{font-size:13pt;margin:2px 0 0;font-weight:500}
 .tag{display:inline-block;border:1.5px solid #b00;color:#b00;font-weight:700;font-size:10pt;padding:1px 8px;margin-top:4px}
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:11.5pt;margin:6px 0}
-.lines{display:flex;gap:24px;font-size:11.5pt;margin:10px 0 6px}
-.lines span{flex:1;border-bottom:1px solid #111;padding-bottom:2px}
+.lines{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:11.5pt;margin:10px 0 6px}
+.lines span{flex:1 1 90px;border-bottom:1px solid #111;padding-bottom:2px}
 .inst{border:1px solid #111;padding:6px 10px;font-size:11pt;margin:10px 0 14px}
 .inst ol{margin:2px 0 0;padding-left:18px}
 .sec{display:flex;justify-content:space-between;gap:12px;font-weight:700;background:#eee;padding:4px 8px;margin:16px 0 6px;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -123,9 +125,50 @@ bool _isMaths(Paper p) {
   return s.contains('math') || s.contains('science');
 }
 
-String _header(Paper p, {required bool key}) {
+/// Whether a header line of the sample paper, such as "Name of student" or
+/// "कक्षा", asks for this. Whole words, so "Teacher's name" isn't the child's.
+final _nameField = RegExp(
+    r"^((full\s+|student'?s?'?\s+|child'?s?\s+|pupil'?s?\s+)?name(\s+of\s+(the\s+)?(student|child|pupil))?|(छात्र का |विद्यार्थी का )?नाम|(കുട്ടിയുടെ )?പേര്?)$",
+    caseSensitive: false);
+final _classField = RegExp(
+    r'^((class|grade|std\.?|standard)(\s*(and|&|/|-)?\s*(sec\.?|section|div\.?|division))?|कक्षा|ക്ലാസ്സ?്?)$',
+    caseSensitive: false);
+final _schoolField = RegExp(r"^((name\s+of\s+(the\s+)?)?school(\s+name)?|विद्यालय|സ്കൂൾ)$", caseSensitive: false);
+
+/// The lines for the child's details. Known ones are printed, in the sample's
+/// own words where it has a line for them; the others stay blank to write on.
+String _headerLines(Paper p, PaperHeading heading) {
+  final known = [(_nameField, 'Name', heading.name), (_classField, 'Class', heading.className)];
+  final used = <String>{};
+  final lines = <(String, String)>[];
+  for (final field in p.headerFields) {
+    final f = field.replaceAll(RegExp(r'[\s:._-]+$'), '').trim();
+    if (heading.school.isNotEmpty && _schoolField.hasMatch(f)) continue; // printed above the title
+    final match = known.where((k) => k.$1.hasMatch(f)).firstOrNull;
+    if (match != null) used.add(match.$2);
+    final value = match?.$3 ?? '';
+    lines.add((value.isEmpty ? field : f, value));
+  }
+  // Lines the sample doesn't have: the name first, the class right after it.
+  if (heading.name.isNotEmpty && !used.contains('Name')) lines.insert(0, ('Name', heading.name));
+  if (heading.className.isNotEmpty && !used.contains('Class')) {
+    final afterName = lines.indexWhere((l) => l.$2 == heading.name && heading.name.isNotEmpty) + 1;
+    lines.insert(afterName, ('Class', heading.className));
+  }
+  if (lines.isEmpty) return '';
+  return '<div class="lines">'
+      '${lines.map((l) => '<span>${_esc(l.$1)}:${l.$2.isEmpty ? '' : ' <b>${_esc(l.$2)}</b>'}</span>').join()}</div>';
+}
+
+/// The school, unless the sample paper's own title already has it.
+String _schoolLine(Paper p, String school) =>
+    school.isEmpty || '${p.title}\n${p.subtitle}'.toLowerCase().contains(school.toLowerCase())
+        ? ''
+        : '<div class="school">${_esc(school)}</div>';
+
+String _header(Paper p, {required bool key, String school = ''}) {
   final b = StringBuffer();
-  b.write('<div class="top"><h1>${_esc(p.title.isEmpty ? p.templateName : p.title)}${key ? ' · Answer key' : ''}</h1>');
+  b.write('<div class="top">${_schoolLine(p, school)}<h1>${_esc(p.title.isEmpty ? p.templateName : p.title)}${key ? ' · Answer key' : ''}</h1>');
   final sub = p.subtitle.isEmpty ? '${p.subject} · ${p.gradeTag}' : p.subtitle;
   b.write('<h2>${_esc(sub)}</h2>');
   if (key) b.write('<div class="tag">FOR PARENT · DO NOT GIVE TO STUDENT</div>');
@@ -142,12 +185,11 @@ String _footer(Paper p, {required bool key}) =>
     '<div class="foot"><span>Paper ID: ${_esc(p.code)} · ${key ? 'Matches the question paper with the same ID' : 'Format: ${_esc(p.templateName)}'}</span>'
     '<span>Generated ${formatDate(p.createdAt)}</span></div>';
 
-String questionPaperHtml(Paper p, {bool autoPrint = false, bool forPdf = false}) {
+String questionPaperHtml(Paper p,
+    {PaperHeading heading = PaperHeading.none, bool autoPrint = false, bool forPdf = false}) {
   final maths = _isMaths(p);
-  final b = StringBuffer(_header(p, key: false));
-  if (p.headerFields.isNotEmpty) {
-    b.write('<div class="lines">${p.headerFields.map((f) => '<span>${_esc(f)}:</span>').join()}</div>');
-  }
+  final b = StringBuffer(_header(p, key: false, school: heading.school));
+  b.write(_headerLines(p, heading));
   if (p.instructions.isNotEmpty) {
     b.write('<div class="inst"><b>General instructions</b><ol>');
     for (final i in p.instructions) {

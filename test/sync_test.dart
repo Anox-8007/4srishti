@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:srishti_papers/games.dart';
 import 'package:srishti_papers/models.dart';
+import 'package:srishti_papers/profile.dart';
 import 'package:srishti_papers/storage.dart';
 import 'package:srishti_papers/sync/cloud_sync.dart';
 import 'package:srishti_papers/sync/drive.dart';
@@ -513,6 +514,69 @@ void main() {
     expect(drive.text, isNot(contains('"del"')));
   });
 
+  group('the child\'s details', () {
+    const asha = ChildProfile(name: 'Asha', avatar: 'owl', school: 'Lakeside', setupDone: true);
+
+    test('reach the other device, and later changes go both ways', () async {
+      await phone.open();
+      await phone.store.updateSettings(profile: asha);
+      await phone.signIn();
+      await web.open();
+      await web.signIn();
+      expect(web.store.profile.toJson(), asha.toJson());
+      await web.use();
+      await web.store.updateSettings(profile: web.store.profile.copyWith(avatar: 'cat'));
+      await web.sync();
+      await phone.sync();
+      expect(phone.store.profile.avatar, 'cat');
+      expect(phone.store.profile.school, 'Lakeside');
+    });
+
+    test('given first win over a second device that asked before it had synced', () async {
+      await phone.open();
+      await phone.signIn();
+      await web.open();
+      await web.signIn(); // both signed in with the version before this
+      await phone.use();
+      await phone.store.updateSettings(profile: asha);
+      await phone.sync();
+      await web.use();
+      await web.store.updateSettings(profile: const ChildProfile(name: 'Asha', setupDone: true));
+      await web.sync();
+      await phone.sync();
+      expect(web.store.profile.school, 'Lakeside');
+      expect(phone.store.profile.school, 'Lakeside');
+    });
+
+    test('do not go to another account on the same device', () async {
+      await web.open();
+      await web.store.updateSettings(profile: asha);
+      await web.signIn();
+      await web.cloud.signOut(removeData: false);
+      final theirs = FakeDrive();
+      web.drive = theirs;
+      await web.open();
+      web.auth.email = 'friend@example.com';
+      await web.signIn();
+      expect(web.store.profile.setupDone, isFalse);
+      expect(theirs.text, isNot(contains('Asha')));
+    });
+
+    test('come back when another device\'s older version dropped them', () async {
+      await phone.open();
+      await phone.store.updateSettings(profile: asha);
+      await phone.signIn();
+      final id = drive.files.keys.single;
+      final doc = jsonDecode(drive.text) as Map<String, dynamic>;
+      (doc['items'] as Map)['profile'] = {'at': Device.now.millisecondsSinceEpoch + 5000, 'del': true};
+      drive.files[id] = (bytes: gzip.encode(utf8.encode(jsonEncode(doc))), version: 99);
+      await phone.sync();
+      await phone.sync();
+      expect(phone.store.profile.name, 'Asha');
+      expect(drive.text, contains('Lakeside'));
+    });
+  });
+
   test('every kind of item comes back the same', () async {
     await phone.open();
     final c = await phone.addChapter('Fractions');
@@ -527,10 +591,11 @@ void main() {
       pairs: [for (var i = 0; i < 3; i++) MatchPair('l$i', 'r$i')],
       truths: [for (var i = 0; i < 3; i++) TrueFalse('s$i', true)],
     ));
+    await phone.store.updateSettings(profile: const ChildProfile(name: 'Asha', setupDone: true));
     await phone.signIn();
     await web.open();
     await web.signIn();
     expect(web.store.syncItems(), phone.store.syncItems());
-    expect(web.store.syncItems().length, 5);
+    expect(web.store.syncItems().length, 6);
   });
 }

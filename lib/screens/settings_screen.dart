@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_version.dart';
+import '../avatar.dart';
 import '../gemini.dart';
 import '../pdf/output.dart';
+import '../profile.dart';
 import '../storage.dart';
 import '../sync/cloud_sync.dart';
 import '../widgets.dart';
 import 'account_section.dart';
+import 'setup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,18 +27,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _model;
   late final TextEditingController _grade;
   final _newSubject = TextEditingController();
+  late ChildProfile _child;
+  final _name = TextEditingController();
+  final _school = TextEditingController();
+  final _section = TextEditingController();
   bool _showKey = false;
 
   @override
   void initState() {
     super.initState();
+    _showChild();
     _key = TextEditingController(text: store.apiKey);
     _model = TextEditingController(text: store.model);
     _grade = TextEditingController(text: store.gradeTag);
   }
 
+  void _showChild() {
+    _child = store.profile;
+    _name.text = _child.name;
+    _school.text = _child.school;
+    _section.text = _child.section;
+  }
+
+  Future<void> _saveChild() async {
+    FocusScope.of(context).unfocus();
+    await store.updateSettings(
+      profile: _child.copyWith(name: _name.text, school: _school.text, section: _section.text, setupDone: true),
+    );
+    if (!mounted) return;
+    setState(_showChild);
+    showMessage(context, 'Saved');
+  }
+
   @override
   void dispose() {
+    _name.dispose();
+    _school.dispose();
+    _section.dispose();
     _key.dispose();
     _model.dispose();
     _grade.dispose();
@@ -106,6 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         _grade.text = store.gradeTag;
         _model.text = store.model;
+        _showChild();
         showMessage(context, 'Backup restored');
         setState(() {});
       }
@@ -124,6 +153,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           const AccountSection(),
+          const Divider(height: 40),
+          Text('Your child', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _name,
+            maxLength: maxNameLength,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'First name', counterText: ''),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          AvatarPicker(child: _child.copyWith(name: _name.text), onChanged: (c) => setState(() => _child = c)),
+          const SizedBox(height: 16),
+          PaperDetailsFields(school: _school, section: _section),
+          const SizedBox(height: 6),
+          Text('The school, name and class are printed at the top of each question paper. Anything left blank isn\'t printed.', style: muted),
+          const SizedBox(height: 10),
+          FilledButton(onPressed: _saveChild, child: const Text('Save')),
           const Divider(height: 40),
           Text('AI service', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
