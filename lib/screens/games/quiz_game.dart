@@ -122,7 +122,7 @@ class _QuizGameState extends State<QuizGame> {
         if (answered)
           AnswerFeedback(
             correct: right,
-            title: right ? 'Great job, Srishti!' : 'Not quite!',
+            title: right ? store.profile.cheer('Great job') : 'Not quite!',
             detail: [
               if (!right) 'The answer is ${item.options[item.answer]}.',
               if (item.explain.isNotEmpty) item.explain,

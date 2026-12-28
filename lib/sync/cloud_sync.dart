@@ -193,6 +193,8 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
           case OtherData.add:
             break;
         }
+      } else {
+        await _store.clearAll(keepKey: true); // the other child's name and settings
       }
       _state.forgetSync();
       await writePrivate(_deviceFile, _state.deviceId);

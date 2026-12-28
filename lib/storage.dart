@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'games.dart';
 import 'models.dart';
 import 'private_files.dart';
+import 'profile.dart';
 
 /// The browser's storage for this site is full.
 class StoreFullException implements Exception {
@@ -24,6 +25,9 @@ class AppStore extends ChangeNotifier {
   static const defaultGradeTag = 'Grade 4 – CBSE';
   String gradeTag = defaultGradeTag;
   List<String> subjects = List.of(defaultSubjects);
+
+  /// The child the app is for.
+  ChildProfile profile = const ChildProfile();
 
   List<Chapter> chapters = [];
   List<StyleTemplate> templates = [];
@@ -98,6 +102,9 @@ class AppStore extends ChangeNotifier {
     if (toStr(j['gradeTag']).isNotEmpty) gradeTag = toStr(j['gradeTag']);
     final subj = strList(j['subjects']);
     if (subj.isNotEmpty) subjects = subj;
+    // A backup from before this was added keeps the details already here.
+    final child = j['profile'];
+    if (child is Map) profile = ChildProfile.fromJson(Map<String, dynamic>.from(child));
     chapters = (j['chapters'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Chapter.fromJson(Map<String, dynamic>.from(e)))
@@ -126,6 +133,7 @@ class AppStore extends ChangeNotifier {
         'model': model,
         'gradeTag': gradeTag,
         'subjects': subjects,
+        if (profile.setupDone) 'profile': profile.toJson(),
         'chapters': chapters.map((c) => c.toJson()).toList(),
         'templates': templates.map((t) => t.toJson()).toList(),
         'papers': papers.map((p) => p.toJson()).toList(),
@@ -167,19 +175,25 @@ class AppStore extends ChangeNotifier {
 
   bool get hasData => chapters.isNotEmpty || templates.isNotEmpty || papers.isNotEmpty || progress.gamesPlayed > 0;
 
+  /// Someone has used the app before, so its settings are their own choices.
+  bool get isCustomised =>
+      hasData || apiKey.isNotEmpty || gradeTag != defaultGradeTag || !listEquals(subjects, defaultSubjects);
+
   /// Everything that syncs, one entry per item. The Gemini key is left out on
   /// purpose, and stars are handled apart (see mergeWithCloud).
   Map<String, Map<String, dynamic>> syncItems() => {
         'settings': {'model': model, 'gradeTag': gradeTag, 'subjects': subjects},
+        // Apart from the settings, because build 11 and earlier would drop it there.
+        if (profile.setupDone) 'profile': profile.toJson(),
         for (final c in chapters) 'chapter:${c.id}': c.toJson(),
         for (final t in templates) 'template:${t.id}': t.toJson(),
         for (final p in papers) 'paper:${p.id}': p.toJson(),
         for (final g in gamePacks.values) 'games:${g.chapterId}': g.toJson(),
       };
 
-  /// When an item last changed, as far as it says itself. Settings count as
-  /// oldest, so a new device takes over the family's settings.
-  int firstSeen(String key, Map<String, dynamic> data) => key == 'settings'
+  /// When an item last changed, as far as it says itself. Settings and the
+  /// child's details count as oldest, so a new device takes over the family's.
+  int firstSeen(String key, Map<String, dynamic> data) => key == 'settings' || key == 'profile'
       ? 0
       : toDate(data['updatedAt'] ?? data['createdAt']).millisecondsSinceEpoch;
 
@@ -201,6 +215,8 @@ class AppStore extends ChangeNotifier {
           if (toStr(data['gradeTag']).isNotEmpty) gradeTag = toStr(data['gradeTag']);
           final subj = strList(data['subjects']);
           if (subj.isNotEmpty) subjects = subj;
+        case 'profile' when data != null:
+          profile = ChildProfile.fromJson(data);
         case 'chapter':
           _put(chapters, (c) => c.id == id, data == null ? null : Chapter.fromJson(data));
         case 'template':
@@ -234,6 +250,7 @@ class AppStore extends ChangeNotifier {
     model = defaultModel;
     gradeTag = defaultGradeTag;
     subjects = List.of(defaultSubjects);
+    profile = const ChildProfile();
     chapters = [];
     templates = [];
     papers = [];
@@ -371,11 +388,18 @@ class AppStore extends ChangeNotifier {
     await save();
   }
 
-  Future<void> updateSettings({String? apiKey, String? model, String? gradeTag, List<String>? subjects}) async {
+  Future<void> updateSettings({
+    String? apiKey,
+    String? model,
+    String? gradeTag,
+    List<String>? subjects,
+    ChildProfile? profile,
+  }) async {
     if (apiKey != null) this.apiKey = apiKey.trim();
     if (model != null) this.model = model.trim().isEmpty ? defaultModel : model.trim();
     if (gradeTag != null && gradeTag.trim().isNotEmpty) this.gradeTag = gradeTag.trim();
     if (subjects != null && subjects.isNotEmpty) this.subjects = subjects;
+    if (profile != null) this.profile = profile;
     await save();
   }
 }

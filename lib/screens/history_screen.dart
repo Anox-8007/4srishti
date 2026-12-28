@@ -4,17 +4,20 @@ import '../models.dart';
 import '../pdf/output.dart';
 import '../pdf/paper_html.dart';
 import '../pdf/prepared_pdf.dart';
+import '../profile.dart';
 import '../storage.dart';
 import '../subject_style.dart';
 import '../theme.dart';
 import '../widgets.dart';
+
+PaperHeading _heading(Paper p) => PaperHeading.of(store.profile, p, store.gradeTag);
 
 /// Opens the question paper or answer key as a printable PDF.
 Future<void> openPaper(Paper p, {required bool answerKey}) {
   final name = '${p.subject} ${p.code} ${answerKey ? 'answer key' : 'question paper'}';
   final html = answerKey
       ? answerKeyHtml(p, autoPrint: isWebOutput)
-      : questionPaperHtml(p, autoPrint: isWebOutput);
+      : questionPaperHtml(p, heading: _heading(p), autoPrint: isWebOutput);
   return openPrintable(html, name);
 }
 
@@ -23,7 +26,9 @@ Future<void> openPaper(Paper p, {required bool answerKey}) {
 /// with a Share button comes up first.
 Future<void> sharePaper(BuildContext context, Paper p, {required bool answerKey}) async {
   final fileName = pdfFileName(p.subject, p.code, answerKey);
-  final html = answerKey ? answerKeyHtml(p, forPdf: isWebOutput) : questionPaperHtml(p, forPdf: isWebOutput);
+  final html = answerKey
+      ? answerKeyHtml(p, forPdf: isWebOutput)
+      : questionPaperHtml(p, heading: _heading(p), forPdf: isWebOutput);
   final pdf = await runWithProgress(context, 'Making the PDF…', () => preparePdf(html, fileName));
   if (pdf == null || !context.mounted) return;
   if (!isWebOutput) {

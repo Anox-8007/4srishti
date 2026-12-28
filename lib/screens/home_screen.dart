@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../avatar.dart';
 import '../models.dart';
 import '../nav.dart';
 import '../storage.dart';
@@ -32,7 +33,7 @@ class HomeScreen extends StatelessWidget {
       padding: EdgeInsets.zero,
       children: [
         ColourHeader(
-          title: 'Hi, Srishti!',
+          title: store.profile.greeting,
           subtitle: '${_greeting(DateTime.now())} · ${store.gradeTag}',
           extraBottom: 44,
           trailing: Tooltip(
@@ -44,17 +45,7 @@ class HomeScreen extends StatelessWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => openSettings(context),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFFFE9A8),
-                    border: Border.all(color: AppColors.yellow, width: 3),
-                  ),
-                  child: Text('S', style: displayStyle(20)),
-                ),
+                child: ChildAvatar(store.profile),
               ),
             ),
           ),

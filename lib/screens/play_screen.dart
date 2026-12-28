@@ -129,7 +129,7 @@ class _PlayScreenState extends State<PlayScreen> {
       padding: EdgeInsets.zero,
       children: [
         ColourHeader(
-          title: "Let's play!",
+          title: store.profile.cheer("Let's play"),
           subtitle: 'Games made from your own chapters',
           color: AppColors.purple,
           extraBottom: 40,

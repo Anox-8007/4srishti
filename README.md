@@ -13,8 +13,11 @@ The version is at the bottom of **Settings**. Its build number matches the relea
 
 ## First-time setup in the app
 
+The app first asks for the child's name and avatar, grade and board, and subjects. The name, class and
+school are printed at the top of each question paper. Change any of it later in **Settings**.
+
 1. Get a free Gemini API key at <https://aistudio.google.com/apikey>.
-2. Open Settings (tap the round **S** on Home), paste the key, and tap **Test connection**.
+2. Open Settings (tap the round picture on Home), paste the key, and tap **Test connection**.
 3. **Subjects:** tap **Add a sample paper**, check its format, and save it.
 4. **Subjects:** tap **Add a chapter** for each textbook chapter and confirm the suggested tags.
 5. **Make:** pick the subject, chapters, format and difficulty, then tap **Make my paper**.
