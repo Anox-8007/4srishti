@@ -8,6 +8,9 @@ the format of one of your sample papers exactly.
 - **Android:** download `srishti-papers.apk` from the [latest release](../../releases/latest) and open it on the phone.
 - **iPhone:** open the web app at `https://anox-8007.github.io/4srishti/` in Safari, then Share → Add to Home Screen.
 
+The version is at the bottom of **Settings**. Its build number matches the release name, so
+*build 9* is the release `build-9`.
+
 ## First-time setup in the app
 
 1. Get a free Gemini API key at <https://aistudio.google.com/apikey>.

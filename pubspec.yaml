@@ -23,6 +23,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/animations/opening.webp
+
   # Friendly rounded fonts, bundled so they work offline (SIL Open Font License,
   # see assets/fonts/OFL-*.txt).
   fonts:

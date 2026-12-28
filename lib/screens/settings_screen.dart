@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_version.dart';
 import '../gemini.dart';
 import '../pdf/output.dart';
 import '../storage.dart';
@@ -207,6 +208,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(width: 12),
             Expanded(child: OutlinedButton.icon(onPressed: _import, icon: const Icon(Icons.upload_outlined), label: const Text('Restore'))),
           ]),
+          const SizedBox(height: 32),
+          Text(versionLabel, style: muted, textAlign: TextAlign.center),
         ],
       ),
     );
