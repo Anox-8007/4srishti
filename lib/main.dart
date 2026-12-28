@@ -4,19 +4,21 @@ import 'nav.dart';
 import 'screens/generator_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/opening_screen.dart';
 import 'screens/play_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'storage.dart';
 import 'theme.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await store.load();
-  runApp(const SrishtiApp());
+  runApp(SrishtiApp(home: OpeningScreen(ready: store.load(), child: const HomeShell())));
 }
 
 class SrishtiApp extends StatelessWidget {
-  const SrishtiApp({super.key});
+  const SrishtiApp({super.key, this.home = const HomeShell()});
+
+  final Widget home;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,7 @@ class SrishtiApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       themeMode: ThemeMode.light,
-      home: const HomeShell(),
+      home: home,
     );
   }
 }

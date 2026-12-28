@@ -72,13 +72,13 @@ jobs:
           ANDROID_KEY_ALIAS: upload
         run: |
           set -o pipefail
-          flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee apk.log || { grep -iE "error|exception|what went wrong|failed" apk.log | tail -40 | sed 's/^/::error::/'; exit 1; }
+          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }} 2>&1 | tee apk.log || { grep -iE "error|exception|what went wrong|failed" apk.log | tail -40 | sed 's/^/::error::/'; exit 1; }
           cp build/app/outputs/flutter-apk/app-release.apk srishti-papers.apk
 
       - name: Build the web app
         run: |
           set -o pipefail
-          flutter build web --release --base-href "/${{ github.event.repository.name }}/" 2>&1 | tee web.log || { grep -iE "error" web.log | tail -30 | sed 's/^/::error::/'; exit 1; }
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define=BUILD_NUMBER=${{ github.run_number }} 2>&1 | tee web.log || { grep -iE "error" web.log | tail -30 | sed 's/^/::error::/'; exit 1; }
 
       - name: Publish the APK as a release
         uses: softprops/action-gh-release@v2
