@@ -104,13 +104,15 @@ class Chapter {
 /// One section of a sample paper's format.
 class TemplateSection {
   String heading;
-  String type; // mcq, fill_blanks, true_false, match, short, long, picture, other
+  String type; // mcq, fill_blanks, true_false, match, short, long, picture, passage, other
   int count;
   int marksEach;
   int? answerAny; // "Answer any N" — null when every question must be answered
   int optionsCount; // for MCQs
   String style; // how the questions look in the sample
   String example; // one example question from the sample
+  String numbering; // how this section numbers its questions, e.g. "i)" or "क)"; empty = the paper's numbering
+  String part; // the heading of a new part (e.g. "अपठित गद्यांश") that starts at this section, or empty
 
   TemplateSection({
     required this.heading,
@@ -121,6 +123,8 @@ class TemplateSection {
     this.optionsCount = 4,
     this.style = '',
     this.example = '',
+    this.numbering = '',
+    this.part = '',
   });
 
   /// Questions that count towards the total.
@@ -138,6 +142,8 @@ class TemplateSection {
         'optionsCount': optionsCount,
         'style': style,
         'example': example,
+        'numbering': numbering,
+        'part': part,
       };
 
   factory TemplateSection.fromJson(Map<String, dynamic> j) {
@@ -151,6 +157,8 @@ class TemplateSection {
       optionsCount: toInt(j['optionsCount'], 4).clamp(2, 6),
       style: toStr(j['style']),
       example: toStr(j['example']),
+      numbering: toStr(j['numbering']).trim(),
+      part: toStr(j['part']).trim(),
     );
   }
 }
@@ -276,6 +284,9 @@ class PaperSection {
   int marksEach;
   int count;
   int? answerAny;
+  String numbering; // empty = the paper's numbering, counted across sections
+  String part; // heading of a new part that starts here, or empty
+  String passage; // for passage sections: the text the questions are about
   List<Question> questions;
 
   PaperSection({
@@ -284,6 +295,9 @@ class PaperSection {
     required this.marksEach,
     required this.count,
     this.answerAny,
+    this.numbering = '',
+    this.part = '',
+    this.passage = '',
     List<Question>? questions,
   }) : questions = questions ?? <Question>[];
 
@@ -293,6 +307,9 @@ class PaperSection {
         'marksEach': marksEach,
         'count': count,
         'answerAny': answerAny,
+        'numbering': numbering,
+        'part': part,
+        'passage': passage,
         'questions': questions.map((q) => q.toJson()).toList(),
       };
 
@@ -304,6 +321,9 @@ class PaperSection {
       marksEach: toInt(j['marksEach'], 1),
       count: toInt(j['count'], 1),
       answerAny: any > 0 ? any : null,
+      numbering: toStr(j['numbering']).trim(),
+      part: toStr(j['part']).trim(),
+      passage: toStr(j['passage']),
       questions: (j['questions'] as List? ?? [])
           .whereType<Map>()
           .map((q) => Question.fromJson(Map<String, dynamic>.from(q)))

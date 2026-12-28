@@ -13,6 +13,7 @@ const sectionTypes = <String, String>{
   'short': 'Short answer',
   'long': 'Long answer',
   'picture': 'Picture based',
+  'passage': 'Read the passage and answer',
   'other': 'Other',
 };
 
@@ -89,6 +90,8 @@ class _TemplateEditorState extends State<TemplateEditor> {
     final count = TextEditingController(text: '${s.count}');
     final marks = TextEditingController(text: '${s.marksEach}');
     final any = TextEditingController(text: s.answerAny == null ? '' : '${s.answerAny}');
+    final numbering = TextEditingController(text: s.numbering);
+    final part = TextEditingController(text: s.part);
     var type = sectionTypes.containsKey(s.type) ? s.type : 'other';
     final saved = await showDialog<bool>(
       context: context,
@@ -108,6 +111,22 @@ class _TemplateEditorState extends State<TemplateEditor> {
               TextField(controller: count, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Number of questions')),
               TextField(controller: marks, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Marks for each question')),
               TextField(controller: any, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Answer any (leave empty if all)')),
+              TextField(
+                controller: numbering,
+                decoration: const InputDecoration(
+                  labelText: 'Question numbers',
+                  helperText: 'How the first question is numbered, e.g. i) or 1. or क). Empty: number across the paper.',
+                  helperMaxLines: 2,
+                ),
+              ),
+              TextField(
+                controller: part,
+                decoration: const InputDecoration(
+                  labelText: 'New part heading (optional)',
+                  helperText: 'A big heading printed above this section, e.g. अपठित गद्यांश',
+                  helperMaxLines: 2,
+                ),
+              ),
             ]),
           ),
           actions: [
@@ -125,6 +144,8 @@ class _TemplateEditorState extends State<TemplateEditor> {
         s.marksEach = toInt(marks.text, s.marksEach).clamp(0, 100);
         final a = toInt(any.text, 0);
         s.answerAny = a > 0 && a < s.count ? a : null;
+        s.numbering = numbering.text.trim();
+        s.part = part.text.trim();
       });
     }
   }
@@ -182,11 +203,15 @@ class _TemplateEditorState extends State<TemplateEditor> {
           for (var i = 0; i < t.sections.length; i++)
             Card(
               child: ListTile(
-                title: Text(t.sections[i].heading.isEmpty ? 'Section ${i + 1}' : t.sections[i].heading),
+                title: Text(
+                  '${t.sections[i].part.isEmpty ? '' : '${t.sections[i].part} · '}'
+                  '${t.sections[i].heading.isEmpty ? 'Section ${i + 1}' : t.sections[i].heading}',
+                ),
                 subtitle: Text(
                   '${sectionTypes[t.sections[i].type] ?? t.sections[i].type} · ${t.sections[i].count} × ${t.sections[i].marksEach} marks'
                   '${t.sections[i].answerAny != null ? ' · answer any ${t.sections[i].answerAny}' : ''}'
-                  ' = ${t.sections[i].sectionMarks}',
+                  ' = ${t.sections[i].sectionMarks}'
+                  '${t.sections[i].numbering.isEmpty ? '' : ' · numbered ${t.sections[i].numbering}'}',
                 ),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => _editSection(i),

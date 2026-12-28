@@ -235,8 +235,14 @@ Rules for "text":
 
   Future<StyleTemplate> readSamplePaper(List<PickedDoc> docs, List<String> subjects) async {
     final j = await _generate('''
-The attached files are a sample school question paper. Work out its FORMAT exactly,
-so that new papers can be made in the same format. Do not solve it.
+The attached files are a sample school question paper or worksheet. Work out its
+FORMAT exactly, so that new papers can be made in the same format. Do not solve it.
+
+The files may hold more than one part or worksheet (for example a main paper, then
+an unseen passage, then a revision sheet), and pages may be out of order. Include
+EVERY section from EVERY page. Do not skip a part because it is numbered differently
+from the rest. Put the sections in reading order; if the pages are out of order, use
+the printed section numbers (I, II, III or 1, 2, 3) to put them right.
 
 Return JSON only, in exactly this shape:
 {
@@ -246,25 +252,30 @@ Return JSON only, in exactly this shape:
   "subtitle": "the second heading line (subject, class), or empty",
   "headerFields": ["fill-in lines printed in the header, e.g. Name, Roll no., Date, Section"],
   "timeAllowed": "e.g. 1 hour, or empty",
-  "totalMarks": number (maximum marks printed on the paper),
+  "totalMarks": number (maximum marks printed on the paper, or 0 if none is printed),
   "instructions": ["each general instruction, in the paper's own language and script"],
-  "numbering": "how questions are numbered, written for question 1: e.g. 1. or Q1. or Q1 or (1)",
+  "numbering": "the most common way questions are numbered, written for question 1: e.g. 1. or Q1. or i) or (a)",
   "sections": [
     {
-      "heading": "the section heading exactly as printed",
-      "type": one of "mcq", "fill_blanks", "true_false", "match", "one_word", "short", "long", "picture", "other",
+      "part": "if a new part or worksheet with its own big heading starts at this section (e.g. अपठित गद्यांश, मूल्यांकन, Revision), that heading; otherwise empty",
+      "heading": "the section heading exactly as printed, including its own number such as IV. or 3.",
+      "type": one of "mcq", "fill_blanks", "true_false", "match", "one_word", "short", "long", "picture", "passage", "other",
       "count": number of questions printed in this section,
-      "marksEach": marks for each question,
+      "marksEach": marks for each question, or 0 if no marks are printed,
       "answerAny": if the section says "answer any N", that N; otherwise 0,
       "optionsCount": for mcq, how many options each question has; otherwise 0,
-      "style": "one sentence on how the questions look (option labels, word limits, blanks, tables)",
+      "numbering": "how the questions INSIDE this section are numbered, written for the first one, copied exactly: e.g. i) or 1. or (a) or क) or १) ; empty if they have no numbers",
+      "style": "one sentence on how the questions look (option labels, word limits, blanks, tables, word choices in brackets)",
       "example": "one question copied from this section"
     }
   ]
 }
 
-Count questions carefully. If one question has sub-parts (a), (b), count it once and
-mention the sub-parts in "style".
+Rules:
+- Use type "passage" for a reading passage (such as अपठित गद्यांश or a poem) followed
+  by questions about it. Count the questions under the passage, not the passage itself.
+- If one question has sub-parts (a), (b), count it once and mention the sub-parts in "style".
+- Count questions carefully.
 ''', docs: docs, temperature: 0.1);
 
     final t = StyleTemplate.fromJson({...j, 'id': newId()});
@@ -304,6 +315,7 @@ mention the sub-parts in "style".
         if (s.type == 'mcq') 'optionsPerQuestion': s.optionsCount,
         'style': s.style,
         'exampleFromSample': s.example,
+        if (s.type == 'passage') 'needsPassage': true,
       };
     }).toList();
 
@@ -326,6 +338,11 @@ Write the paper in $language${language == 'English' ? '' : ' using its own scrip
 Difficulty $difficulty means: Easy = direct recall; Medium = mix of recall and
 understanding; Hard = more application and reasoning, still within the syllabus.
 
+For a section with "needsPassage", first write a NEW short reading passage of
+4 to 8 simple sentences (a little story or description, like the sample's), then the
+questions, which must be answerable from that passage. Put it in the section's
+"passage". For every other section "passage" is "".
+
 For each question give:
 - "text": the question. Use ____ (four underscores) for a blank. Write fractions as 3/4.
   If a question needs a picture, describe it in words inside the question instead.
@@ -337,7 +354,7 @@ For each question give:
 - "marking": a short note for the parent on how to award the marks.
 
 Return JSON only:
-{"sections": [{"questions": [ {"text": "", "options": [], "left": [], "right": [], "answer": "", "working": "", "marking": ""} ]}]}
+{"sections": [{"passage": "", "questions": [ {"text": "", "options": [], "left": [], "right": [], "answer": "", "working": "", "marking": ""} ]}]}
 $feedback
 
 CHAPTER MATERIAL:
@@ -370,6 +387,9 @@ $material
         marksEach: ts?.marksEach ?? 1,
         count: ts?.count ?? qs.length,
         answerAny: ts?.answerAny,
+        numbering: ts?.numbering ?? '',
+        part: ts?.part ?? '',
+        passage: toStr(raw[i]['passage']).trim(),
         questions: qs,
       ));
     }
@@ -427,6 +447,9 @@ String? checkFormat(List<PaperSection> sections, StyleTemplate t) {
     final got = sections[i];
     if (got.questions.length != want.count) {
       return 'section ${i + 1} ("${want.heading}") had ${got.questions.length} questions but needs exactly ${want.count}';
+    }
+    if (want.type == 'passage' && got.passage.isEmpty) {
+      return 'section ${i + 1} ("${want.heading}") needs a reading passage in "passage"';
     }
     for (var q = 0; q < got.questions.length; q++) {
       final question = got.questions[q];
